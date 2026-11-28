@@ -13,6 +13,8 @@ type Ctx = {
   refresh: () => Promise<void>;
   /** Raw /api/auth/session response from the last refresh, for diagnosing sign-in problems. */
   lastSession: unknown;
+  /** Raw /api/hr/me response from the last refresh. */
+  lastMe: unknown;
   signOut: () => Promise<void>;
 };
 
@@ -21,6 +23,7 @@ const SessionContext = createContext<Ctx | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [lastSession, setLastSession] = useState<unknown>(null);
+  const [lastMe, setLastMe] = useState<unknown>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -31,8 +34,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!s || !(s.user || s.id || s.userId || s.email)) { setState({ status: "signedOut" }); return; }
       const raw = await api<any>("/api/hr/me");
       // Tolerate a bare employee object or a missing "employee" key.
+      setLastMe(raw);
       const me: Me = raw && "employee" in raw ? raw : raw && raw.id ? { employee: raw } : { employee: null, ...(raw ?? {}) };
-      if (me.employee === undefined) me.employee = null;
+      if (!me.employee || !(me.employee as any).id) me.employee = null;
       setState({ status: "signedIn", session, me });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setState({ status: "signedOut" });
@@ -53,7 +57,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, [refresh]);
 
-  const value = useMemo(() => ({ state, refresh, signOut, lastSession }), [state, refresh, signOut, lastSession]);
+  const value = useMemo(() => ({ state, refresh, signOut, lastSession, lastMe }), [state, refresh, signOut, lastSession, lastMe]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
