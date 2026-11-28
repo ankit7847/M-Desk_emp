@@ -1,0 +1,64 @@
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { api, ApiError, setUnauthorizedHandler } from "@/api/client";
+import type { Me, SessionInfo } from "@/api/types";
+
+type State =
+  | { status: "loading" }
+  | { status: "signedOut"; expired?: boolean }
+  | { status: "signedIn"; session: SessionInfo; me: Me };
+
+type Ctx = {
+  state: State;
+  /** Re-reads /api/auth/session and /api/hr/me (call after sign-in, password change, pull to refresh). */
+  refresh: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+const SessionContext = createContext<Ctx | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State>({ status: "loading" });
+
+  const refresh = useCallback(async () => {
+    try {
+      const session = await api<SessionInfo>("/api/auth/session");
+      const raw = await api<any>("/api/hr/me");
+      // Tolerate a bare employee object or a missing "employee" key.
+      const me: Me = raw && "employee" in raw ? raw : raw && raw.id ? { employee: raw } : { employee: null, ...(raw ?? {}) };
+      if (me.employee === undefined) me.employee = null;
+      setState({ status: "signedIn", session, me });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) setState({ status: "signedOut" });
+      else throw e;
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+    } catch {}
+    setState({ status: "signedOut" });
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => setState({ status: "signedOut", expired: true }));
+    refresh().catch(() => setState({ status: "signedOut" }));
+    return () => setUnauthorizedHandler(null);
+  }, [refresh]);
+
+  const value = useMemo(() => ({ state, refresh, signOut }), [state, refresh, signOut]);
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession() {
+  const c = useContext(SessionContext);
+  if (!c) throw new Error("useSession outside SessionProvider");
+  return c;
+}
+
+/** The signed-in employee, or null. Only call inside (app) screens. */
+export function useMe(): Me {
+  const { state } = useSession();
+  if (state.status !== "signedIn") throw new Error("not signed in");
+  return state.me;
+}

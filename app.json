@@ -1,13 +1,14 @@
 {
   "expo": {
-    "name": "mdesk-employee",
+    "name": "M-DESK Employee",
     "slug": "mdesk-employee",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.manikstu.mdesk.employee"
     },
     "android": {
       "adaptiveIcon": {
@@ -16,10 +17,28 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.manikstu.mdesk.employee"
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "scheme": "mdesk",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "M-DESK needs the camera to take your clock-in selfie."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "M-DESK needs your location to verify clock-in."
+        }
+      ],
+      "expo-secure-store"
+    ]
   }
 }
