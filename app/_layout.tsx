@@ -30,6 +30,15 @@ function Gate() {
   }, [state, segments, router]);
 
   if (state.status === "loading") return <Loading />;
+  // Don't render a screen that doesn't match the session; the redirect above runs right after.
+  const first = segments[0] as string | undefined;
+  const second = (segments as string[])[1];
+  const ok =
+    state.status === "signedOut" ? first === "(auth)"
+    : state.session.mustChangePassword ? second === "set-password"
+    : !state.me.employee ? first === "no-employee"
+    : first === "(app)";
+  if (!ok) return <Loading />;
   return <Slot />;
 }
 
