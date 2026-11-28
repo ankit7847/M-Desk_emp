@@ -11,6 +11,8 @@ type Ctx = {
   state: State;
   /** Re-reads /api/auth/session and /api/hr/me (call after sign-in, password change, pull to refresh). */
   refresh: () => Promise<void>;
+  /** Raw /api/auth/session response from the last refresh, for diagnosing sign-in problems. */
+  lastSession: unknown;
   signOut: () => Promise<void>;
 };
 
@@ -18,12 +20,15 @@ const SessionContext = createContext<Ctx | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: "loading" });
+  const [lastSession, setLastSession] = useState<unknown>(null);
 
   const refresh = useCallback(async () => {
     try {
       const session = await api<SessionInfo>("/api/auth/session");
       // Signed-out callers may get 200 with no user; treat that as signed out.
-      if (!session || !session.user) { setState({ status: "signedOut" }); return; }
+      setLastSession(session);
+      const s: any = session;
+      if (!s || !(s.user || s.id || s.userId || s.email)) { setState({ status: "signedOut" }); return; }
       const raw = await api<any>("/api/hr/me");
       // Tolerate a bare employee object or a missing "employee" key.
       const me: Me = raw && "employee" in raw ? raw : raw && raw.id ? { employee: raw } : { employee: null, ...(raw ?? {}) };
@@ -48,7 +53,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, [refresh]);
 
-  const value = useMemo(() => ({ state, refresh, signOut }), [state, refresh, signOut]);
+  const value = useMemo(() => ({ state, refresh, signOut, lastSession }), [state, refresh, signOut, lastSession]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
