@@ -1,11 +1,11 @@
 import { Stack } from "expo-router";
-import { colors } from "@/ui/theme";
+import { colors, fonts } from "@/ui/theme";
 
 // Home is the launchpad. Each module opens full screen with its own bottom tabs and a back arrow to Home.
 export default function AppLayout() {
   return (
-    <Stack screenOptions={{ headerStyle: { backgroundColor: colors.primary }, headerTintColor: "#fff", headerTitleStyle: { fontWeight: "700" } }}>
-      <Stack.Screen name="home" options={{ title: "Home" }} />
+    <Stack screenOptions={{ headerStyle: { backgroundColor: colors.primary }, headerTintColor: "#fff", headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17 }, headerShadowVisible: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="home" options={{ headerShown: false }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
       <Stack.Screen name="attendance" options={{ title: "Attendance" }} />
       <Stack.Screen name="leave" options={{ title: "Leave" }} />
