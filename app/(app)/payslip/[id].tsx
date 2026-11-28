@@ -6,7 +6,9 @@ import { api, apiRaw } from "@/api/client";
 import type { Payslip } from "@/api/types";
 import { useLoad } from "@/lib/useLoad";
 import { inr } from "@/lib/format";
-import { Button, Card, ErrorBox, Loading, Row, Screen, Txt } from "@/ui";
+import { Text, View } from "react-native";
+import { Button, ErrorBox, Loading, Screen, Txt } from "@/ui";
+import { colors, fonts, radius } from "@/ui/theme";
 
 // P-03 detail, P-04 PDF download + share sheet.
 export default function PayslipDetail() {
@@ -38,22 +40,36 @@ export default function PayslipDetail() {
       {!p && !error ? <Loading /> : null}
       {p ? (
         <>
-          <Card>
-            <Txt muted>{p.month}</Txt>
-            <Txt bold size={26}>{inr(p.net)}</Txt>
-            <Txt size={12} muted>Paid days {p.paidDays ?? "—"} / {p.daysInMonth ?? "—"}</Txt>
-          </Card>
-          <Card>
-            <Txt bold>Earnings</Txt>
-            {(p.earnings ?? []).map((e, i) => <Row key={i}><Txt>{e.label}</Txt><Txt>{inr(e.amount)}</Txt></Row>)}
-            <Row><Txt bold>Gross</Txt><Txt bold>{inr(p.gross)}</Txt></Row>
-          </Card>
-          <Card>
-            <Txt bold>Deductions</Txt>
-            <Row><Txt>TDS</Txt><Txt>{inr(p.tds)}</Txt></Row>
-            <Row><Txt bold>Total</Txt><Txt bold>{inr(p.deductions)}</Txt></Row>
-          </Card>
-          <Button title="Download PDF" onPress={pdf} loading={busy} />
+          <View style={{ backgroundColor: colors.primary, borderRadius: radius.lg, padding: 16, gap: 4 }}>
+            <Text style={{ color: "#BFD9CB", fontFamily: fonts.regular, fontSize: 11 }}>Net pay · {p.month}</Text>
+            <Text style={{ color: "#fff", fontFamily: fonts.bold, fontSize: 26 }}>{inr(p.net)}</Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <Text style={{ color: "#BFD9CB", fontFamily: fonts.regular, fontSize: 10 }}>Gross {inr(p.gross)}</Text>
+              <Text style={{ color: "#BFD9CB", fontFamily: fonts.regular, fontSize: 10 }}>Deductions {inr(p.deductions)}</Text>
+            </View>
+          </View>
+          <View style={{ backgroundColor: "#fff", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}>
+            {(p.earnings ?? []).map((e, i) => (
+              <View key={`e${i}`} style={{ flexDirection: "row", justifyContent: "space-between", padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+                <Txt size={12} muted>{e.label}</Txt><Txt size={12} bold>{inr(e.amount)}</Txt>
+              </View>
+            ))}
+            {(p.adjustments ?? []).map((a, i) => (
+              <View key={`a${i}`} style={{ flexDirection: "row", justifyContent: "space-between", padding: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+                <Txt size={12} muted>{a.label}</Txt><Txt size={12} bold color={a.amount < 0 ? colors.danger : colors.text}>{a.amount < 0 ? "−" : ""}{inr(Math.abs(a.amount))}</Txt>
+              </View>
+            ))}
+            <View style={{ flexDirection: "row", justifyContent: "space-between", padding: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Txt size={12} muted>TDS</Txt><Txt size={12} bold color={colors.danger}>−{inr(p.tds)}</Txt>
+            </View>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", padding: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Txt size={12} muted>Paid days</Txt><Txt size={12} bold>{p.paidDays ?? "—"} / {p.daysInMonth ?? "—"}</Txt>
+            </View>
+          </View>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flex: 1 }}><Button title="Download" icon="download-outline" onPress={pdf} loading={busy} /></View>
+            <View style={{ flex: 1 }}><Button title="Share" icon="share-outline" variant="outline" onPress={pdf} disabled={busy} /></View>
+          </View>
         </>
       ) : null}
     </Screen>

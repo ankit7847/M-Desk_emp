@@ -1,12 +1,12 @@
 import { Tabs } from "expo-router";
-import { colors } from "@/ui/theme";
+import { tabIcon, tabScreenOptions } from "@/ui/tabs";
 
 export default function LeaveTabs() {
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarIcon: () => null, tabBarActiveTintColor: colors.primary }}>
-      <Tabs.Screen name="index" options={{ title: "Balance" }} />
-      <Tabs.Screen name="apply" options={{ title: "Apply" }} />
-      <Tabs.Screen name="history" options={{ title: "History" }} />
+    <Tabs screenOptions={tabScreenOptions}>
+      <Tabs.Screen name="index" options={{ title: "Balance", tabBarIcon: tabIcon("pie-chart-outline") }} />
+      <Tabs.Screen name="apply" options={{ title: "Apply", tabBarIcon: tabIcon("add-circle-outline") }} />
+      <Tabs.Screen name="history" options={{ title: "History", tabBarIcon: tabIcon("list-outline") }} />
     </Tabs>
   );
 }

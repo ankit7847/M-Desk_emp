@@ -52,7 +52,7 @@ export function Field({ label, error, icon, ...props }: TextInputProps & { label
   const [focus, setFocus] = useState(false);
   return (
     <View style={{ gap: 5 }}>
-      <Txt size={12} bold>{label}</Txt>
+      {label ? <Txt size={12} bold>{label}</Txt> : null}
       <View style={[styles.inputWrap, focus ? { borderColor: colors.primary } : null, error ? { borderColor: colors.danger } : null, props.multiline ? { minHeight: 84, alignItems: "flex-start", paddingTop: 10 } : null]}>
         {icon ? <Ionicons name={icon} size={17} color={colors.muted} /> : null}
         <TextInput
@@ -76,6 +76,19 @@ export function Eyebrow({ text }: { text: string }) {
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <View style={{ width: 16, height: 2, backgroundColor: colors.accent }} />
       <Text style={{ color: colors.primary, fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.2 }}>{text.toUpperCase()}</Text>
+    </View>
+  );
+}
+
+/** Two or three way switch: grey track, white active pill. */
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  return (
+    <View style={{ flexDirection: "row", backgroundColor: "#ECEEE8", borderRadius: radius.md, padding: 3 }}>
+      {options.map(([v, label]) => (
+        <Pressable key={v} onPress={() => onChange(v)} style={{ flex: 1, paddingVertical: 8, borderRadius: radius.sm, alignItems: "center", backgroundColor: value === v ? "#fff" : "transparent" }}>
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: value === v ? colors.primary : colors.muted }}>{label}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
