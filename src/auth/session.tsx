@@ -22,6 +22,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const session = await api<SessionInfo>("/api/auth/session");
+      // Signed-out callers may get 200 with no user; treat that as signed out.
+      if (!session || !session.user) { setState({ status: "signedOut" }); return; }
       const raw = await api<any>("/api/hr/me");
       // Tolerate a bare employee object or a missing "employee" key.
       const me: Me = raw && "employee" in raw ? raw : raw && raw.id ? { employee: raw } : { employee: null, ...(raw ?? {}) };
