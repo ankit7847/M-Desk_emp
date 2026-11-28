@@ -80,6 +80,18 @@ export function Eyebrow({ text }: { text: string }) {
   );
 }
 
+export function Logo() {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" }}>
+      <Ionicons name="leaf" size={22} color="#2E8B4F" />
+      <View>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 20, color: colors.primary, letterSpacing: 0.4 }}>M-DESK</Text>
+        <Text style={{ fontFamily: fonts.semibold, fontSize: 6, color: colors.muted, letterSpacing: 1.4, marginTop: -2 }}>CUSTOM PLATFORM</Text>
+      </View>
+    </View>
+  );
+}
+
 /** Two or three way switch: grey track, white active pill. */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
   return (

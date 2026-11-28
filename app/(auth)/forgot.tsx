@@ -1,9 +1,16 @@
 import { useState } from "react";
+import { Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, ApiError } from "@/api/client";
-import { Button, Card, ErrorBox, Field, Screen, Txt } from "@/ui";
+import { Button, ErrorBox, Eyebrow, Field, Logo, Screen } from "@/ui";
+import { colors, fonts } from "@/ui/theme";
 
 // A-05: same reply whether or not the account exists.
 export default function Forgot() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,19 +30,26 @@ export default function Forgot() {
   }
 
   return (
-    <Screen>
-      <Txt bold size={22}>Reset your password</Txt>
-      <Card>
+    <Screen padded={false}>
+      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 22, gap: 14 }}>
+        <Ionicons name="arrow-back" size={22} color={colors.text} onPress={() => router.back()} />
+        <Logo />
+        <Eyebrow text="Account recovery" />
+        <Text style={{ fontFamily: fonts.serif, fontSize: 26, color: colors.text }}>Reset your password</Text>
+        <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: colors.muted }}>Enter your work email. If it has an account, we'll email a reset link.</Text>
         {done ? (
-          <Txt>If that email has an account, a reset link has been sent.</Txt>
+          <View style={{ flexDirection: "row", gap: 8, backgroundColor: colors.okBg, padding: 12, borderRadius: 12 }}>
+            <Ionicons name="checkmark-circle-outline" size={18} color={colors.ok} />
+            <Text style={{ flex: 1, fontFamily: fonts.medium, fontSize: 12, color: colors.ok }}>If that email has an account, a reset link has been sent.</Text>
+          </View>
         ) : (
           <>
-            <Field label="Work email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+            <Field label="Work email" icon="mail-outline" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
             <ErrorBox message={error} />
-            <Button title="Send reset link" onPress={send} loading={busy} disabled={!email} />
+            <Button title="Send reset link" icon="paper-plane-outline" onPress={send} loading={busy} disabled={!email} />
           </>
         )}
-      </Card>
+      </View>
     </Screen>
   );
 }
