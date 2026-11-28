@@ -11,15 +11,15 @@ export default function AppLayout() {
       <Stack.Screen name="leave" options={{ title: "Leave" }} />
       <Stack.Screen name="payroll" options={{ title: "Payroll" }} />
       <Stack.Screen name="payslip/[id]" options={{ title: "Payslip" }} />
-      <Stack.Screen name="tasks" options={{ title: "My Tasks" }} />
-      <Stack.Screen name="claims" options={{ title: "Claims" }} />
-      <Stack.Screen name="tax" options={{ title: "Income Tax" }} />
-      <Stack.Screen name="documents" options={{ title: "HR Documents" }} />
-      <Stack.Screen name="policies" options={{ title: "Company Policies" }} />
-      <Stack.Screen name="training" options={{ title: "Training" }} />
-      <Stack.Screen name="feedback" options={{ title: "Feedback" }} />
-      <Stack.Screen name="rooms" options={{ title: "Meeting Rooms" }} />
-      <Stack.Screen name="profile" options={{ title: "Profile & Settings" }} />
+      <Stack.Screen name="tasks" options={{ headerShown: false }} />
+      <Stack.Screen name="claims" options={{ headerShown: false }} />
+      <Stack.Screen name="tax" options={{ headerShown: false }} />
+      <Stack.Screen name="documents" options={{ headerShown: false }} />
+      <Stack.Screen name="policies" options={{ headerShown: false }} />
+      <Stack.Screen name="training" options={{ headerShown: false }} />
+      <Stack.Screen name="feedback" options={{ headerShown: false }} />
+      <Stack.Screen name="rooms" options={{ headerShown: false }} />
+      <Stack.Screen name="profile" options={{ headerShown: false }} />
     </Stack>
   );
 }

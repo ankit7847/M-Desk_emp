@@ -19,3 +19,12 @@ export const tabIcon = (name: keyof typeof Ionicons.glyphMap) =>
       </View>
     );
   };
+
+/** Green header used by every module that is a stack of screens (Policies, Profile ...). */
+export const stackOptions = {
+  headerStyle: { backgroundColor: colors.primary },
+  headerTintColor: "#fff",
+  headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17 },
+  headerShadowVisible: false,
+  contentStyle: { backgroundColor: colors.bg },
+} as const;

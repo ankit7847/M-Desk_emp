@@ -38,7 +38,14 @@
           "locationWhenInUsePermission": "M-DESK needs your location to verify clock-in."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "M-DESK needs access to your photos to attach receipts and documents.",
+          "cameraPermission": "M-DESK needs the camera to photograph receipts and documents."
+        }
+      ]
     ]
   }
 }
