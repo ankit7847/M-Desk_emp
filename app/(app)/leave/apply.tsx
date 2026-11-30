@@ -2,52 +2,113 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { api, ApiError } from "@/api/client";
+import * as DocumentPicker from "expo-document-picker";
+import { api, ApiError, filePart } from "@/api/client";
 import { useMe } from "@/auth/session";
 import { todayIST } from "@/lib/format";
 import { Button, Card, ErrorBox, Field, Screen, Txt } from "@/ui";
 import { colors, fonts, radius } from "@/ui/theme";
 
-function Step({ n, label, on, done }: { n: number; label: string; on?: boolean; done?: boolean }) {
+const RED = "#E0556B";
+const BLUE = "#3E6FD1";
+type Portion = "FULL" | "FIRST" | "SECOND";
+const OPTIONS: { portion: Portion; suffix: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { portion: "FULL", suffix: "", icon: "sunny-outline" },
+  { portion: "FIRST", suffix: " (FIRST HALF)", icon: "partly-sunny-outline" },
+  { portion: "SECOND", suffix: " (SECOND HALF)", icon: "moon-outline" },
+];
+
+function Stepper({ step }: { step: 1 | 2 }) {
+  const seg = (active: boolean, badge: React.ReactNode, label: string) => (
+    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 12, backgroundColor: active ? colors.accent : "transparent" }}>
+      {badge}
+      <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 16, color: active ? "#1B1B1B" : colors.muted }}>{label}</Text>
+    </View>
+  );
+  const dot = (filled: boolean, content: React.ReactNode) => (
+    <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: filled ? "#fff" : colors.accent, alignItems: "center", justifyContent: "center" }}>{content}</View>
+  );
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: on || done ? colors.primary : "#E3E6DF", alignItems: "center", justifyContent: "center" }}>
-        {done ? <Ionicons name="checkmark" size={12} color="#fff" /> : <Text style={{ color: on ? "#fff" : colors.muted, fontFamily: fonts.bold, fontSize: 10 }}>{n}</Text>}
-      </View>
-      <Txt size={11} bold={on}>{label}</Txt>
+    <View style={{ flexDirection: "row", backgroundColor: "#EFEFE9", borderRadius: radius.md, overflow: "hidden" }}>
+      {seg(step === 1, dot(step === 1, step > 1 ? <Ionicons name="checkmark" size={14} color={colors.accent} /> : <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: "#1B1B1B" }}>1</Text>), "Select Leave")}
+      <Ionicons name="caret-forward" size={18} color={step >= 2 ? colors.accent : "#D7D8D2"} style={{ alignSelf: "center", marginHorizontal: -2 }} />
+      {seg(step === 2, dot(step === 2, <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: step === 2 ? colors.accent : "#1B1B1B" }}>2</Text>), "Enter Details")}
     </View>
   );
 }
 
-// D-02 choose type, D-03 details, D-04 sent. TODO(api): confirm the preview flag name.
+type Attachment = { uri: string; name: string; type: string };
+
+// D-02 choose type, D-03 details, D-04 sent. TODO(api): confirm the preview/attachment field names.
 export default function Apply() {
   const me = useMe();
   const router = useRouter();
-  const rows = me.leaveBalance?.rows ?? [];
+  const allRows = me.leaveBalance?.rows ?? [];
+  const labelOf = (r: any) => String(r?.label ?? r?.leaveType ?? r?.type ?? "");
+  const WANT = [
+    { re: /earn|eared|annual|privilege|^pl$|^el$/i, label: "Earned Leave", allowance: 0 },
+    { re: /sick|medical|^sl$/i, label: "Sick Leave", allowance: 0 },
+    { re: /casual|causal|^cl$/i, label: "Casual Leave", allowance: 0 },
+  ];
+  const rows = WANT.map((w) => allRows.find((r) => w.re.test(labelOf(r))) ?? { label: w.label, leaveType: w.label, allowance: w.allowance, used: 0, pending: 0, remaining: w.allowance });
   const typeOf = (r: (typeof rows)[number]) => String(r.leaveType ?? r.type ?? r.label);
+
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [open, setOpen] = useState<string | null>(null);
+  const [entOpen, setEntOpen] = useState(false);
   const [leaveType, setLeaveType] = useState(rows[0] ? typeOf(rows[0]) : "");
-  const [halfDay, setHalf] = useState(false);
-  const [startDate, setStart] = useState(todayIST());
-  const [endDate, setEnd] = useState(todayIST());
+  const [portion, setPortion] = useState<Portion>("FULL");
+  const [startDate, setStart] = useState("");
+  const [endDate, setEnd] = useState("");
   const [reason, setReason] = useState("");
-  const [preview, setPreview] = useState<{ days?: number; message?: string } | null>(null);
+  const [file, setFile] = useState<Attachment | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const body = { leaveType, startDate, endDate: halfDay ? startDate : endDate, halfDay, reason };
-  const left = rows.find((r) => typeOf(r) === leaveType)?.remaining;
+  const halfDay = portion !== "FULL";
 
-  async function check() {
-    setBusy(true); setErr(null);
-    try { setPreview(await api("/api/hr/leave", { json: { ...body, preview: true } })); }
-    catch (e) { setPreview(null); setErr(e instanceof ApiError ? e.message : "Could not reach the server."); }
-    finally { setBusy(false); }
+  function choose(t: string, p: Portion) {
+    setLeaveType(t);
+    setPortion(p);
+    setStep(2);
+    setErr(null);
   }
+
+  async function pickFile() {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
+      if (!res.canceled && res.assets?.[0]) {
+        const a = res.assets[0];
+        setFile({ uri: a.uri, name: a.name ?? "attachment", type: a.mimeType ?? "application/octet-stream" });
+      }
+    } catch {
+      setErr("Could not open the file picker.");
+    }
+  }
+
   async function submit() {
     setBusy(true); setErr(null);
-    try { await api("/api/hr/leave", { json: body }); setStep(3); }
-    catch (e) { setErr(e instanceof ApiError ? e.message : "Could not reach the server."); }
-    finally { setBusy(false); }
+    try {
+      const start = startDate || todayIST();
+      const end = halfDay ? start : endDate || start;
+      if (file) {
+        const fd = new FormData();
+        fd.append("leaveType", leaveType);
+        fd.append("startDate", start);
+        fd.append("endDate", end);
+        fd.append("halfDay", String(halfDay));
+        if (halfDay) fd.append("halfSession", portion);
+        fd.append("reason", reason);
+        fd.append("attachment", (await filePart(file.uri, file.name, file.type)) as any, file.name);
+        await api("/api/hr/leave", { form: fd });
+      } else {
+        await api("/api/hr/leave", { json: { leaveType, startDate: start, endDate: end, halfDay, reason, ...(halfDay ? { halfSession: portion } : {}) } });
+      }
+      setStep(3);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Could not reach the server.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (step === 3) {
@@ -58,7 +119,7 @@ export default function Apply() {
             <Ionicons name="checkmark-circle-outline" size={30} color={colors.ok} />
           </View>
           <Txt bold size={16}>Leave request sent</Txt>
-          <Txt size={11} muted>{leaveType} · {startDate}{endDate !== startDate && !halfDay ? ` – ${endDate}` : ""}{preview?.days ? ` · ${preview.days} days` : ""}</Txt>
+          <Txt size={11} muted>{leaveType}{portion !== "FULL" ? ` · ${portion === "FIRST" ? "first half" : "second half"}` : ""} · {startDate || todayIST()}{!halfDay && endDate && endDate !== startDate ? ` – ${endDate}` : ""}</Txt>
         </View>
         <Card>
           {[["Sent by you", "just now", "done"], [`Reporting manager${me.employee?.manager?.name ? ` · ${me.employee.manager.name}` : ""}`, "waiting", "wait"], ["HR records it", "then the balance updates", "todo"]].map(([t, s, k]) => (
@@ -70,63 +131,93 @@ export default function Apply() {
             </View>
           ))}
         </Card>
-        <Button title="Back to summary" variant="outline" onPress={() => { setStep(1); setPreview(null); setReason(""); router.replace("/(app)/leave" as any); }} />
+        <Button title="Back to summary" variant="outline" onPress={() => { setStep(1); setFile(null); setReason(""); setPortion("FULL"); router.replace("/(app)/leave" as any); }} />
       </Screen>
     );
   }
 
   return (
     <Screen>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Step n={1} label="Select leave" on={step === 1} done={step === 2} />
-        <View style={{ flex: 1, height: 2, backgroundColor: step === 2 ? colors.primary : "#E3E6DF" }} />
-        <Step n={2} label="Enter details" on={step === 2} />
-      </View>
+      <Stepper step={step} />
 
       {step === 1 ? (
-        <>
-          <View style={{ backgroundColor: "#fff", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: "hidden" }}>
-            {rows.map((r, i) => {
-              const t = typeOf(r);
-              const sel = t === leaveType;
-              return (
-                <Pressable key={i} onPress={() => setLeaveType(t)} style={{ padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, backgroundColor: sel ? "#F4FAF6" : "#fff", gap: 8 }}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                    <Txt bold size={13}>{t}</Txt>
-                    <Txt size={11} bold color={colors.ok}>Left: {r.remaining}</Txt>
+        <View>
+          {rows.map((r, i) => {
+            const t = typeOf(r);
+            const isOpen = open === t;
+            return (
+              <View key={i}>
+                <Pressable onPress={() => setOpen(isOpen ? null : t)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 20, borderBottomWidth: isOpen ? 0 : 1, borderBottomColor: colors.border }}>
+                  <Txt bold size={16}>{t}</Txt>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <Text style={{ fontFamily: fonts.semibold, fontSize: 15, color: RED }}>Balance: {r.remaining.toFixed(1)}</Text>
+                    <Pressable onPress={() => setOpen(isOpen ? null : t)} hitSlop={14} style={{ padding: 2 }}>
+                      <Ionicons name={isOpen ? "chevron-up" : "chevron-down"} size={20} color={colors.text} />
+                    </Pressable>
                   </View>
-                  {sel ? (
-                    <View style={{ gap: 6 }}>
-                      {[[true, "Half day (one date)"], [false, "Full day(s)"]].map(([h, label]) => (
-                        <Pressable key={String(h)} onPress={() => setHalf(h as boolean)} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: radius.md, borderWidth: 1, borderColor: halfDay === h ? colors.primary : colors.border, backgroundColor: halfDay === h ? colors.okBg : "#fff" }}>
-                          <Ionicons name={halfDay === h ? "radio-button-on" : "radio-button-off"} size={18} color={halfDay === h ? colors.primary : colors.muted} />
-                          <Txt size={12} bold>{label as string}</Txt>
-                        </Pressable>
-                      ))}
-                    </View>
-                  ) : null}
                 </Pressable>
-              );
-            })}
-          </View>
-          <Button title="Next" onPress={() => setStep(2)} disabled={!leaveType} />
-        </>
+                {isOpen ? (
+                  <View style={{ backgroundColor: "#F6F6F1", borderRadius: radius.md, padding: 8, gap: 8, marginBottom: 12 }}>
+                    {OPTIONS.map((o) => (
+                      <Pressable key={o.portion} onPress={() => choose(t, o.portion)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.card, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, paddingVertical: 16, paddingHorizontal: 14 }}>
+                        <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: BLUE, letterSpacing: 0.3 }}>{t.toUpperCase()}{o.suffix}</Text>
+                        <Ionicons name={o.icon} size={18} color={colors.accent} />
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
       ) : (
         <>
-          <Field label="Leave type" icon="calendar-outline" value={`${leaveType} · ${halfDay ? "half day" : "full day"}`} editable={false} />
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1 }}><Field label="From *" value={startDate} onChangeText={(v) => { setStart(v); setPreview(null); }} /></View>
-            {!halfDay ? <View style={{ flex: 1 }}><Field label="To *" value={endDate} onChangeText={(v) => { setEnd(v); setPreview(null); }} /></View> : null}
+          <View style={{ gap: 6 }}>
+            <Txt size={14}>Leave Entitlement</Txt>
+            <Pressable onPress={() => setEntOpen((v) => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: entOpen ? colors.primary : colors.border, padding: 14 }}>
+              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 16, color: colors.text }}>{leaveType}{portion !== "FULL" ? ` (${portion === "FIRST" ? "First Half" : "Second Half"})` : ""}</Text>
+              <Ionicons name={entOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+            </Pressable>
+            {entOpen ? (
+              <View style={{ backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: "hidden" }}>
+                {rows.map((r, i) => {
+                  const t = typeOf(r);
+                  const sel = t === leaveType;
+                  return (
+                    <Pressable key={i} onPress={() => { setLeaveType(t); setEntOpen(false); }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 14, paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, backgroundColor: sel ? colors.okBg : colors.card }}>
+                      <Text style={{ fontFamily: sel ? fonts.bold : fonts.regular, fontSize: 14, color: colors.text }}>{t}</Text>
+                      {sel ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: RED }}>Balance: {r.remaining.toFixed(1)}</Text>}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
           </View>
-          <Field label="Reason" value={reason} onChangeText={setReason} multiline placeholder="Why do you need this leave?" />
+
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flex: 1 }}><Field label="From Date" icon="calendar-outline" placeholder="Start date" value={startDate} onChangeText={setStart} /></View>
+            {!halfDay ? <View style={{ flex: 1 }}><Field label="To Date" icon="calendar-outline" placeholder="End date" value={endDate} onChangeText={setEnd} /></View> : null}
+          </View>
+
+          <Field label="Remarks *" value={reason} onChangeText={setReason} multiline placeholder="Remarks" />
+
+          <View style={{ gap: 8 }}>
+            <Txt size={14}>Attachment</Txt>
+            {file ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 12 }}>
+                <Ionicons name="document-attach-outline" size={18} color={colors.primary} />
+                <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.regular, fontSize: 12, color: colors.text }}>{file.name}</Text>
+                <Pressable onPress={() => setFile(null)} hitSlop={8}><Ionicons name="close-circle" size={18} color={colors.muted} /></Pressable>
+              </View>
+            ) : (
+              <Pressable onPress={pickFile} style={{ width: 84, height: 84, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }}>
+                <Ionicons name="add-circle-outline" size={30} color={colors.muted} />
+              </Pressable>
+            )}
+          </View>
+
           <ErrorBox message={err} />
-          {preview ? (
-            <View style={{ flexDirection: "row", justifyContent: "space-between", backgroundColor: colors.okBg, padding: 12, borderRadius: radius.md }}>
-              <Txt size={11}>{preview.days ?? "?"} days{me.employee?.manager?.name ? ` · to ${me.employee.manager.name}` : ""}</Txt>
-              {left != null ? <Txt size={11} bold color={colors.ok}>{left} left</Txt> : null}
-            </View>
-          ) : null}
-          {preview ? <Button title="Apply" icon="paper-plane-outline" onPress={submit} loading={busy} /> : <Button title="Check days" onPress={check} loading={busy} disabled={reason.trim().length < 3} />}
+          <Button title="APPLY" onPress={submit} loading={busy} disabled={reason.trim().length < 3} />
           <Button title="Back" variant="outline" onPress={() => setStep(1)} />
         </>
       )}

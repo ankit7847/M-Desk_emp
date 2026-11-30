@@ -1,40 +1,91 @@
 import { useCallback } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { api } from "@/api/client";
 import type { Payslip } from "@/api/types";
+import { useMe } from "@/auth/session";
 import { useLoad } from "@/lib/useLoad";
-import { inr } from "@/lib/format";
-import { Empty, ErrorBox, Eyebrow, Screen, Txt } from "@/ui";
+import { Empty, ErrorBox, Screen, Txt } from "@/ui";
 import { colors, fonts, radius } from "@/ui/theme";
 
-// F-01 salary: built from the latest payslip (the API has no CTC or employer contribution figures: GAP-08).
+const BLUE = "#3E6FD1";
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const p2 = (n: number) => String(n).padStart(2, "0");
+const num = (v: any) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const ctcInr = (n: number) => `₹ ${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const ddmmyyyy = (iso?: string) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`;
+};
+
+// Month / year / title for a payslip, from its period dates or month string.
+function slipParts(p: Payslip) {
+  const iso = p.periodStart ?? p.periodEnd;
+  let d: Date | null = iso ? new Date(iso) : null;
+  if ((!d || Number.isNaN(d.getTime())) && p.month) { const t = new Date(p.month); d = Number.isNaN(t.getTime()) ? null : t; }
+  if (d && !Number.isNaN(d.getTime())) {
+    return { abbr: MON[d.getMonth()], year: String(d.getFullYear()), title: `${MON[d.getMonth()]} ${d.getFullYear()}` };
+  }
+  const title = p.month ?? "Payslip";
+  return { abbr: title.match(/[A-Za-z]{3}/)?.[0] ?? title.slice(0, 3), year: title.match(/\d{4}/)?.[0] ?? "", title };
+}
+
+// F-01 salary: CTC summary + recent payslips. (API has no CTC fields: GAP-08 — derived from gross.)
 export default function Salary() {
+  const router = useRouter();
+  const me = useMe();
+  const emp: any = me.employee ?? {};
   const load = useCallback(() => api<Payslip[] | { payslips: Payslip[] }>("/api/hr/me/payslips").then((r) => (Array.isArray(r) ? r : r.payslips ?? [])), []);
   const { data, error, loading, reload } = useLoad(load);
-  const p = data?.[0];
+  const latest = data?.[0];
+
+  const monthly = num(emp.monthlyCtc ?? emp.ctcMonthly ?? emp.ctc ?? (latest as any)?.ctc ?? latest?.gross ?? 0);
+  const annual = num(emp.annualCtc ?? emp.ctcAnnual ?? (monthly ? monthly * 12 : 0));
+  const revised = ddmmyyyy(emp.ctcRevisedOn ?? emp.salaryRevisedOn ?? emp.lastRevisedOn ?? latest?.periodStart);
+
   return (
     <Screen onRefresh={reload} refreshing={loading}>
       <ErrorBox message={error} />
-      {data && !p ? <Empty text="No payslip yet" /> : null}
-      {p ? (
-        <>
-          <View style={{ backgroundColor: colors.primary, borderRadius: radius.lg, padding: 16, gap: 4 }}>
-            <Text style={{ color: "#BFD9CB", fontFamily: fonts.regular, fontSize: 11 }}>Monthly gross · {p.month}</Text>
-            <Text style={{ color: "#fff", fontFamily: fonts.bold, fontSize: 26 }}>{inr(p.gross)}</Text>
-            <Text style={{ color: "#BFD9CB", fontFamily: fonts.regular, fontSize: 10 }}>From your latest payslip</Text>
+
+      {/* CTC summary */}
+      <View style={{ borderRadius: radius.lg, overflow: "hidden", backgroundColor: "#EFEBF8" }}>
+        <View style={{ flexDirection: "row", paddingHorizontal: 20, paddingVertical: 18 }}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 21, color: colors.text }}>{ctcInr(monthly)}</Text>
+            <Txt size={13} muted>Monthly CTC</Txt>
           </View>
-          <Eyebrow text="Monthly earnings" />
-          <View style={{ backgroundColor: "#fff", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}>
-            {(p.earnings ?? []).map((e, i) => (
-              <View key={i} style={{ flexDirection: "row", justifyContent: "space-between", padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
-                <Txt size={12} muted>{e.label}</Txt>
-                <Txt size={12} bold>{inr(e.amount)}</Txt>
-              </View>
-            ))}
-            {!(p.earnings ?? []).length ? <View style={{ padding: 12 }}><Txt size={12} muted>Earnings breakdown appears here once payroll adds it.</Txt></View> : null}
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 21, color: colors.text }}>{ctcInr(annual)}</Text>
+            <Txt size={13} muted>Annual CTC</Txt>
           </View>
-        </>
-      ) : null}
+        </View>
+        <View style={{ height: 1, backgroundColor: "#D9D2EC", marginHorizontal: 16 }} />
+        <Text style={{ textAlign: "center", fontFamily: fonts.regular, fontSize: 14, color: colors.text, paddingVertical: 14 }}>Last Revised on: {revised}</Text>
+      </View>
+
+      <Text style={{ fontFamily: fonts.bold, fontSize: 20, color: colors.text, marginTop: 4 }}>Recent Payslips</Text>
+
+      {data && data.length === 0 ? <Empty text="No payslip yet" /> : null}
+
+      {(data ?? []).map((p) => {
+        const s = slipParts(p);
+        return (
+          <Pressable key={p.id} onPress={() => router.push(`/payslip/${p.id}` as any)} style={{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: "#fff", borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 12 }}>
+            <View style={{ width: 88, paddingVertical: 14, borderRadius: radius.md, backgroundColor: "#EAF1FB", alignItems: "center" }}>
+              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 20, color: BLUE }}>{s.abbr}</Text>
+              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 13, color: "#9BB2D8" }}>{s.year}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 20, color: colors.text }}>{s.title}</Text>
+              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 14, color: colors.muted }}>{String((p as any).runType ?? p.status ?? "END").toUpperCase()}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color={colors.muted} />
+          </Pressable>
+        );
+      })}
     </Screen>
   );
 }

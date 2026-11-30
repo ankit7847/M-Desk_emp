@@ -21,7 +21,9 @@ export default function AppLayout() {
       <Stack.Screen name="home" options={{ headerShown: false }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
       <Stack.Screen name="attendance" options={{ title: "Attendance", ...toHome }} />
+      <Stack.Screen name="attendance-request" options={{ title: "Submit Request" }} />
       <Stack.Screen name="leave" options={{ title: "Leave", ...toHome }} />
+      <Stack.Screen name="leave-balance" options={{ title: "Leave Balance" }} />
       <Stack.Screen name="payroll" options={{ title: "Payroll", ...toHome }} />
       <Stack.Screen name="payslip/[id]" options={{ title: "Payslip" }} />
       <Stack.Screen name="tasks" options={{ headerShown: false }} />
