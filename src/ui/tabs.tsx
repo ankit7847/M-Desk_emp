@@ -1,4 +1,5 @@
-import { View } from "react-native";
+import { type ColorValue, Pressable, View } from "react-native";
+import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fonts } from "./theme";
 
@@ -28,3 +29,23 @@ export const stackOptions = {
   headerShadowVisible: false,
   contentStyle: { backgroundColor: colors.bg },
 } as const;
+
+const goHome = () => router.dismissTo("/(app)/home");
+
+/** Header back arrow that always lands on Home (pops back to it, or opens it if it isn't in the history). */
+export function BackToHome({ tintColor }: { tintColor?: ColorValue }) {
+  return (
+    <Pressable onPress={goHome} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back to Home" style={{ paddingRight: 16 }}>
+      <Ionicons name="arrow-back" size={22} color={typeof tintColor === "string" ? tintColor : "#fff"} />
+    </Pressable>
+  );
+}
+
+/** Header house icon for screens deeper in a module: one tap back to Home. */
+export function HomeButton({ tintColor }: { tintColor?: ColorValue }) {
+  return (
+    <Pressable onPress={goHome} hitSlop={12} accessibilityRole="button" accessibilityLabel="Go to Home">
+      <Ionicons name="home-outline" size={22} color={typeof tintColor === "string" ? tintColor : "#fff"} />
+    </Pressable>
+  );
+}

@@ -1,10 +1,10 @@
-import { useCallback } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { api } from "@/api/client";
 import { useLoad } from "@/lib/useLoad";
-import { Empty, ErrorBox, IconBubble, Loading, Screen, Txt } from "@/ui";
+import { ErrorBox, IconBubble, Loading, Txt } from "@/ui";
 import { colors, fonts, radius, tints } from "@/ui/theme";
 
 export type PolicyRow = { assignmentId: string; policyId: string; title: string; version?: string; summary?: string; mandatory?: boolean; acknowledgedAt: string | null };
@@ -19,53 +19,97 @@ export function toPolicyRows(raw: any): PolicyRow[] {
   });
 }
 
-function Row({ r, action, onPress }: { r: PolicyRow; action: boolean; onPress: () => void }) {
+type Tab = "pending" | "acknowledged";
+
+function Row({ r, pending, onPress }: { r: PolicyRow; pending: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12 }}>
-      <IconBubble icon={action ? "document-text-outline" : "shield-checkmark-outline"} tint={action ? tints.amber : tints.green} size={38} />
+    <Pressable onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }}>
+      <IconBubble icon={pending ? "document-text-outline" : "shield-checkmark-outline"} tint={pending ? tints.amber : tints.green} size={38} />
       <View style={{ flex: 1 }}>
-        <Txt bold size={13}>{r.title}{!action && r.version ? <Text style={{ fontFamily: fonts.regular, fontSize: 10, color: colors.muted }}>  v{r.version}</Text> : null}</Txt>
-        {action ? <Txt size={10} muted>{r.version ? `v${r.version}` : ""}{r.mandatory ? " · mandatory" : ""}</Txt> : null}
+        <Txt bold size={14}>{r.title}</Txt>
+        <Txt size={11} muted>{[r.version ? `v${r.version.replace(/^v/i, "")}` : "", pending && r.mandatory ? "Mandatory" : "", !pending ? "Acknowledged" : ""].filter(Boolean).join(" · ")}</Txt>
       </View>
-      {action ? <Ionicons name="chevron-forward" size={16} color={colors.muted} /> : <View style={{ backgroundColor: colors.okBg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}><Text style={{ fontFamily: fonts.semibold, fontSize: 9, color: colors.ok }}>Acknowledged</Text></View>}
+      <Ionicons name="chevron-forward" size={16} color={colors.muted} />
     </Pressable>
   );
 }
 
-// J-04 policy list: "Action needed" on top, then acknowledged ones.
+// J-04 policy list: Pending / Acknowledged tabs with search.
 export default function PolicyList() {
   const router = useRouter();
   const load = useCallback(() => api<unknown>("/api/hr/me/policies").then(toPolicyRows), []);
   const { data, error, loading, reload } = useLoad(load);
-  const todo = (data ?? []).filter((r) => !r.acknowledgedAt);
-  const done = (data ?? []).filter((r) => r.acknowledgedAt);
+  const [tab, setTab] = useState<Tab>("pending");
+  const [query, setQuery] = useState("");
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (data ?? [])
+      .filter((r) => (tab === "pending" ? !r.acknowledgedAt : !!r.acknowledgedAt))
+      .filter((r) => !q || r.title.toLowerCase().includes(q) || (r.summary ?? "").toLowerCase().includes(q));
+  }, [data, tab, query]);
+
   const open = (r: PolicyRow) => router.push({ pathname: "/(app)/policies/[id]", params: { id: r.policyId, assignment: r.assignmentId, ack: r.acknowledgedAt ? "1" : "" } } as any);
+
   return (
-    <Screen onRefresh={reload} refreshing={loading}>
-      <ErrorBox message={error} />
-      {loading && !data ? <Loading /> : null}
-      {data?.length === 0 ? <Empty text="No policies assigned" /> : null}
-      {todo.length ? (
-        <>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: "#B54708" }}>ACTION NEEDED · {todo.length}</Text>
-          <View style={{ backgroundColor: "#FFF8EA", borderRadius: radius.md, borderWidth: 1, borderColor: "#F3DFB5" }}>
-            {todo.map((r, i) => <View key={r.assignmentId} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: "#F3DFB5" }}><Row r={r} action onPress={() => open(r)} /></View>)}
+    <View style={{ flex: 1, backgroundColor: colors.primary }}>
+      <View style={{ flex: 1, backgroundColor: "#fff", borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: "hidden" }}>
+        <ScrollView
+          contentContainerStyle={{ padding: 12, paddingBottom: 32 }}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}
+        >
+          <View style={{ flexDirection: "row", backgroundColor: colors.policyMuted, borderRadius: radius.sm, padding: 6 }}>
+            {(["pending", "acknowledged"] as const).map((t) => {
+              const active = tab === t;
+              return (
+                <Pressable
+                  key={t}
+                  onPress={() => setTab(t)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  style={{ flex: 1, paddingVertical: 12, alignItems: "center", borderRadius: radius.sm, backgroundColor: active ? colors.primary : "transparent" }}
+                >
+                  <Text style={{ fontFamily: fonts.medium, fontSize: 16, color: active ? "#fff" : colors.text }}>{t === "pending" ? "Pending" : "Acknowledged"}</Text>
+                </Pressable>
+              );
+            })}
           </View>
-        </>
-      ) : null}
-      {done.length ? (
-        <>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: colors.muted }}>ACKNOWLEDGED</Text>
-          <View style={{ backgroundColor: "#fff", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}>
-            {done.map((r, i) => <View key={r.assignmentId} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}><Row r={r} action={false} onPress={() => open(r)} /></View>)}
+
+          <View style={{ marginTop: 24, marginHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.policyMuted, borderRadius: radius.sm, paddingHorizontal: 14, height: 46 }}>
+            <Ionicons name="search" size={20} color="#4A4F57" />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search"
+              placeholderTextColor="#4A4F57"
+              returnKeyType="search"
+              style={{ flex: 1, fontFamily: fonts.regular, fontSize: 17, color: colors.text, paddingVertical: 0, outlineStyle: "none" } as any}
+            />
           </View>
-        </>
-      ) : null}
-      <Pressable onPress={() => router.push("/(app)/policies/posh" as any)} style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#fff", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 12 }}>
-        <IconBubble icon="lock-closed-outline" tint={tints.purple} size={38} />
-        <View style={{ flex: 1 }}><Txt bold size={13}>POSH · Safe workplace</Txt><Txt size={10} muted>Committee and confidential complaints</Txt></View>
-        <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-      </Pressable>
-    </Screen>
+
+          <View style={{ marginHorizontal: 12, marginTop: 8 }}>
+            <ErrorBox message={error} />
+            {loading && !data ? <Loading /> : null}
+            {data && rows.length === 0 ? (
+              <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: "#3A3F45", textAlign: "center", marginTop: 40 }}>
+                {query.trim() ? "No policy matches your search" : "You have no Company policy available"}
+              </Text>
+            ) : null}
+            {rows.map((r, i) => (
+              <View key={r.assignmentId} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+                <Row r={r} pending={tab === "pending"} onPress={() => open(r)} />
+              </View>
+            ))}
+          </View>
+
+          <Pressable onPress={() => router.push("/(app)/policies/posh" as any)} style={{ marginHorizontal: 12, marginTop: 32, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 12 }}>
+            <IconBubble icon="lock-closed-outline" tint={tints.purple} size={38} />
+            <View style={{ flex: 1 }}><Txt bold size={13}>POSH · Safe workplace</Txt><Txt size={10} muted>Committee and confidential complaints</Txt></View>
+            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+          </Pressable>
+        </ScrollView>
+      </View>
+    </View>
   );
 }

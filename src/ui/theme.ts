@@ -16,6 +16,8 @@ export const colors = {
   ok: "#1E7B4F",
   okBg: "#E6F4EC",
   avatar: "#E07B12",
+  /** Company Policies screen: grey of its tab track and search box. */
+  policyMuted: "#E4E8EF",
 };
 /** Tinted icon bubbles used on Home tiles and list rows: [background, icon colour]. */
 export const tints = {

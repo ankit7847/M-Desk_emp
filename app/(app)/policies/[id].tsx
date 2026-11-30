@@ -56,7 +56,7 @@ export default function PolicyDetail() {
             <>
               <Pressable onPress={() => setTicked(!ticked)} style={{ flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: "#fff", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 12 }}>
                 <Ionicons name={ticked ? "checkbox" : "square-outline"} size={22} color={ticked ? colors.ok : colors.muted} />
-                <Txt size={12} style={{ flex: 1 }}>I have read and understood {p.title}{p.version ? ` v${p.version}` : ""} and agree to follow it.</Txt>
+                <Txt size={12} style={{ flex: 1 }}>I have read and understood {p.title}{p.version ? ` v${String(p.version).replace(/^v/i, "")}` : ""} and agree to follow it.</Txt>
               </Pressable>
               <Button title="Acknowledge" icon="checkmark-circle-outline" onPress={acknowledge} loading={busy} disabled={!ticked || !assignment} />
               <Txt size={10} muted style={{ textAlign: "center" }}>Your name and time are recorded.</Txt>
