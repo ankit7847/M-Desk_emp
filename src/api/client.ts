@@ -1,4 +1,5 @@
 import { File } from "expo-file-system";
+import { Platform } from "react-native";
 import { API_URL } from "@/config";
 
 /** Error from the M-Desk API: { error: { code, message } }. The message is written for people; show it as is. */
@@ -64,7 +65,19 @@ export async function apiRaw(path: string, query?: Query): Promise<Response> {
   return res;
 }
 
-/** Multipart file field. RN's fetch (expo/fetch) rejects {uri,name,type} parts; expo-file-system's File is a real Blob. */
-export function filePart(uri: string, _name: string, _type: string): Blob {
+/**
+ * Multipart file field.
+ * Native: RN's fetch (expo/fetch) rejects {uri,name,type} parts, but expo-file-system's File is a real Blob.
+ * Web: expo-file-system's File has no filesystem to read, so fetch the (blob:/data:) URI into a real Blob.
+ */
+export async function filePart(uri: string, name: string, type: string): Promise<Blob> {
+  if (Platform.OS === "web") {
+    const blob = await (await fetch(uri)).blob();
+    try {
+      return new (globalThis as any).File([blob], name, { type: type || blob.type || "application/octet-stream" });
+    } catch {
+      return blob;
+    }
+  }
   return new File(uri) as unknown as Blob;
 }

@@ -31,7 +31,7 @@ export default function Documents() {
       const form = new FormData();
       form.append("category", cat); form.append("label", label);
       if (exp) form.append("expiresAt", exp);
-      form.append("file", filePart(file.uri, file.name, file.type), file.name);
+      form.append("file", await filePart(file.uri, file.name, file.type), file.name);
       await api("/api/hr/me/documents", { method: "POST", form });
       setLabel(""); setExp(""); setFile(null); setTab("docs"); reload();
     } catch (e) { setErr(e instanceof ApiError ? e.message : "Upload failed."); }

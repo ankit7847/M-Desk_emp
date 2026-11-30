@@ -42,7 +42,7 @@ export default function Tasks() {
         const p = await takePhoto();
         if (!p) { setBusy(null); return; }
         const form = new FormData();
-        form.append("file", filePart(p.uri, p.name, p.type), p.name);
+        form.append("file", await filePart(p.uri, p.name, p.type), p.name);
         const up = await api<any>(`/api/hr/day/${t.id}/proof-photo`, { method: "POST", form });
         body.proofPhotoPath = up?.path ?? up?.proofPhotoPath ?? up?.url;
       }

@@ -31,7 +31,7 @@ export default function NewClaim() {
       form.append("expenseDate", expenseDate);
       if (project) form.append("project", project);
       form.append("description", description);
-      if (receipt) form.append("receipt", filePart(receipt.uri, receipt.name, receipt.type), receipt.name);
+      if (receipt) form.append("receipt", await filePart(receipt.uri, receipt.name, receipt.type), receipt.name);
       await api("/api/hr/claims", { method: "POST", form });
       router.replace("/(app)/claims" as any);
     } catch (e) { setErr(e instanceof ApiError ? e.message : "Could not reach the server."); }
