@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -76,8 +76,8 @@ export default function Home() {
       {/* green header */}
       <View style={{ backgroundColor: colors.primary, paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, gap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-            <Ionicons name="leaf" size={15} color="#2E8B4F" />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
+            <Image source={require("../../assets/logo.png")} style={{ width: 22, height: 22 }} resizeMode="contain" />
             <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: colors.primary, letterSpacing: 0.3 }}>M-DESK</Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
