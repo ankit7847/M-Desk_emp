@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, RefreshControl } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, RefreshControl } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { colors, fonts, radius, space } from "./theme";
@@ -83,7 +83,7 @@ export function Eyebrow({ text }: { text: string }) {
 export function Logo() {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" }}>
-      <Ionicons name="leaf" size={22} color="#2E8B4F" />
+      <Image source={require("../../assets/logo.png")} style={{ width: 26, height: 26 }} resizeMode="contain" />
       <View>
         <Text style={{ fontFamily: fonts.bold, fontSize: 20, color: colors.primary, letterSpacing: 0.4 }}>M-DESK</Text>
         <Text style={{ fontFamily: fonts.semibold, fontSize: 6, color: colors.muted, letterSpacing: 1.4, marginTop: -2 }}>CUSTOM PLATFORM</Text>

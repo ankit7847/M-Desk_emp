@@ -38,7 +38,11 @@ async function parseError(res: Response): Promise<ApiError> {
     body = await res.json();
   } catch {}
   const e = body?.error;
-  return new ApiError(res.status, e?.code ?? "ERROR", e?.message ?? `Request failed (${res.status})`, e?.fields);
+  const fallback =
+  res.status === 429 ? "Too many attempts. Please wait a few minutes and try again."
+  : res.status === 503 || res.status === 504 ? "The server is waking up. Please try again in a moment."
+  : `Request failed (${res.status})`;
+return new ApiError(res.status, e?.code ?? "ERROR", e?.message ?? fallback, e?.fields);
 }
 
 /** JSON call. Cookie session: credentials "include" keeps the mdesk_session cookie in the native cookie store. */
