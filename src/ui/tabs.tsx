@@ -41,6 +41,15 @@ export function BackToHome({ tintColor }: { tintColor?: ColorValue }) {
   );
 }
 
+/** Header back arrow (same look as BackToHome) that goes one screen back, or Home if there is nothing to go back to. */
+export function BackArrow({ tintColor }: { tintColor?: ColorValue }) {
+  return (
+    <Pressable onPress={() => (router.canGoBack() ? router.back() : goHome())} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={{ paddingRight: 16 }}>
+      <Ionicons name="arrow-back" size={22} color={typeof tintColor === "string" ? tintColor : "#fff"} />
+    </Pressable>
+  );
+}
+
 /** Header house icon for screens deeper in a module: one tap back to Home. */
 export function HomeButton({ tintColor }: { tintColor?: ColorValue }) {
   return (

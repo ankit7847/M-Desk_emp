@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts, radius } from "./theme";
 
 type IconName = keyof typeof Ionicons.glyphMap;
+type MciName = keyof typeof MaterialCommunityIcons.glyphMap;
+/** An Ionicons name, or { mci } for a MaterialCommunityIcons glyph Ionicons lacks (e.g. "baby-face"). */
+export type SectionIcon = IconName | { mci: MciName };
 
 /** Profile page frame: green band (optional icon row + section title) over a rounded white sheet that scrolls. */
 export function ProfileShell({ title, top, children, onRefresh, refreshing }: { title: string; top?: ReactNode; children: ReactNode; onRefresh?: () => void; refreshing?: boolean }) {
@@ -28,7 +31,7 @@ export function ProfileShell({ title, top, children, onRefresh, refreshing }: { 
 }
 
 /** Row of round section buttons; the selected one is filled white. */
-export function SectionIcons<K extends string>({ items, value, onChange }: { items: readonly { key: K; icon: IconName; label: string }[]; value: K; onChange: (k: K) => void }) {
+export function SectionIcons<K extends string>({ items, value, onChange }: { items: readonly { key: K; icon: SectionIcon; label: string }[]; value: K; onChange: (k: K) => void }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}>
       {items.map((it) => {
@@ -42,7 +45,9 @@ export function SectionIcons<K extends string>({ items, value, onChange }: { ite
             accessibilityState={{ selected: active }}
             style={{ width: 62, height: 62, borderRadius: 31, borderWidth: 2, borderColor: "#fff", alignItems: "center", justifyContent: "center", backgroundColor: active ? "#fff" : "transparent" }}
           >
-            <Ionicons name={it.icon} size={26} color={active ? colors.primary : "#fff"} />
+            {typeof it.icon === "string"
+              ? <Ionicons name={it.icon} size={26} color={active ? colors.primary : "#fff"} />
+              : <MaterialCommunityIcons name={it.icon.mci} size={30} color={active ? colors.primary : "#fff"} />}
           </Pressable>
         );
       })}
@@ -50,16 +55,43 @@ export function SectionIcons<K extends string>({ items, value, onChange }: { ite
   );
 }
 
-/** Card heading with an optional "Edit" link on the right. */
-export function SheetHeading({ title, onEdit }: { title: string; onEdit?: () => void }) {
+/** Card heading with an optional action link on the right ("Edit" by default, or e.g. "Add"). */
+export function SheetHeading({ title, onEdit, action = "Edit", size = 20 }: { title: string; onEdit?: () => void; action?: string; size?: number }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-      <Text style={{ fontFamily: fonts.medium, fontSize: 20, color: colors.text }}>{title}</Text>
+      <Text style={{ fontFamily: fonts.medium, fontSize: size, color: colors.text, flexShrink: 1 }}>{title}</Text>
       {onEdit ? (
         <Pressable onPress={onEdit} hitSlop={10} accessibilityRole="button">
-          <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.primary }}>Edit</Text>
+          <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.primary }}>{action}</Text>
         </Pressable>
       ) : null}
+    </View>
+  );
+}
+
+/** Bordered record card: optional caps title, optional × (remove) or "Edit" link, then "Label : value" rows. */
+export function RecordCard({ title, rows, onRemove, onEdit }: { title?: string; rows: [string, string | undefined][]; onRemove?: () => void; onEdit?: () => void }) {
+  return (
+    <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 14, gap: 14 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.5, color: colors.text }}>{title ? title.toUpperCase() : ""}</Text>
+        {onRemove ? (
+          <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${title ?? "record"}`}>
+            <Ionicons name="close" size={24} color={colors.muted} />
+          </Pressable>
+        ) : onEdit ? (
+          <Pressable onPress={onEdit} hitSlop={10} accessibilityRole="button">
+            <Text style={{ fontFamily: fonts.medium, fontSize: 16, color: colors.primary }}>Edit</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {rows.map(([label, value]) => (
+        <View key={label} style={{ flexDirection: "row", gap: 8 }}>
+          <Text style={{ flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.text }}>{label}</Text>
+          <Text style={{ fontFamily: fonts.regular, fontSize: 14, color: colors.text }}>:</Text>
+          <Text style={{ flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.text }}>{value || ""}</Text>
+        </View>
+      ))}
     </View>
   );
 }

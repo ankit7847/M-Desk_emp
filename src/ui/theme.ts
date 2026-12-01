@@ -18,6 +18,8 @@ export const colors = {
   avatar: "#E07B12",
   /** Company Policies screen: grey of its tab track and search box. */
   policyMuted: "#E4E8EF",
+  /** Submit button on the profile edit forms: same green as the headers. */
+  submit: "#0F4D34",
 };
 /** Tinted icon bubbles used on Home tiles and list rows: [background, icon colour]. */
 export const tints = {
