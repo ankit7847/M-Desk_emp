@@ -1,81 +1,96 @@
 import { useCallback, useState } from "react";
-import { View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { api, ApiError } from "@/api/client";
 import { useLoad } from "@/lib/useLoad";
 import { listOf } from "@/lib/data";
 import { todayIST } from "@/lib/format";
-import { Button, Card, Chip, Empty, ErrorBox, Field, Screen, Segmented, Txt } from "@/ui";
+import { ErrorBox, Loading, Screen, Txt } from "@/ui";
+import { colors, fonts, radius } from "@/ui/theme";
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const HOURS = Array.from({ length: 10 }, (_, i) => 9 + i); // 09:00-19:00 slots
-
-// Meeting rooms. TODO(api): confirm booking keys (roomId, startTime, endTime as HH:mm).
-export default function Rooms() {
-  const [tab, setTab] = useState<"book" | "mine">("book");
-  const [date, setDate] = useState(todayIST());
-  const [roomId, setRoomId] = useState<string | null>(null);
-  const [hour, setHour] = useState<number | null>(null);
-  const [reason, setReason] = useState("");
+// My Booking — current/upcoming vs history, filtered by year.
+export default function MyBooking() {
+  const [tab, setTab] = useState<"upcoming" | "history">("upcoming");
+  const [year, setYear] = useState(Number(todayIST().slice(0, 4)));
+  const [yearOpen, setYearOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const rooms = useLoad(useCallback(() => api<any>("/api/meeting-rooms"), []));
-  const day = useLoad(useCallback(() => api<any>(`/api/meeting-rooms/bookings?date=${date}`), [date]));
   const mine = useLoad(useCallback(() => api<any>("/api/meeting-rooms/bookings?mine=true"), []));
-  const roomList = listOf(rooms.data, "rooms", "items");
-  const taken = new Set(listOf(day.data, "bookings", "items").filter((b: any) => String(b.roomId) === roomId).map((b: any) => Number(String(b.startTime).slice(0, 2))));
+  const all = listOf(mine.data, "bookings", "items");
+  const today = todayIST();
 
-  async function book() {
-    if (!roomId || hour == null) return;
-    setBusy("book"); setErr(null);
-    try {
-      await api("/api/meeting-rooms/bookings", { json: { roomId, date, startTime: `${pad(hour)}:00`, endTime: `${pad(hour + 1)}:00`, reason } });
-      setHour(null); setReason(""); day.reload(); mine.reload(); setTab("mine");
-    } catch (e) { setErr(e instanceof ApiError ? e.message : "Could not book."); }
-    finally { setBusy(null); }
-  }
+  const yearsFromData = all.map((b: any) => Number(String(b.date ?? "").slice(0, 4))).filter(Boolean);
+  const years = Array.from(new Set([year, Number(today.slice(0, 4)), Number(today.slice(0, 4)) - 1, ...yearsFromData])).sort((a, b) => b - a);
+
+  const rows = all.filter((b: any) => {
+    const d = String(b.date ?? "").slice(0, 10);
+    if (Number(d.slice(0, 4)) !== year) return false;
+    return tab === "upcoming" ? d >= today : d < today;
+  });
+
   async function cancel(id: string) {
     setBusy(id); setErr(null);
-    try { await api(`/api/meeting-rooms/bookings/${id}`, { method: "DELETE" }); mine.reload(); day.reload(); }
+    try { await api(`/api/meeting-rooms/bookings/${id}`, { method: "DELETE" }); mine.reload(); }
     catch (e) { setErr(e instanceof ApiError ? e.message : "Could not cancel."); }
     finally { setBusy(null); }
   }
 
   return (
-    <Screen onRefresh={() => { rooms.reload(); day.reload(); mine.reload(); }}>
-      <Segmented value={tab} onChange={setTab} options={[["book", "Book a room"], ["mine", "My bookings"]] as const} />
-      <ErrorBox message={rooms.error ?? err} />
-      {tab === "book" ? (
-        <>
-          <Field label="Date (YYYY-MM-DD)" icon="calendar-outline" value={date} onChangeText={setDate} />
-          <Txt size={12} bold>Room</Txt>
-          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            {roomList.map((r: any) => <Chip key={r.id} label={r.name} active={roomId === String(r.id)} onPress={() => { setRoomId(String(r.id)); setHour(null); }} />)}
+    <Screen onRefresh={mine.reload} refreshing={mine.loading}>
+      {/* Current and Upcoming / History toggle */}
+      <View style={{ flexDirection: "row", backgroundColor: "#FBF2DD", borderRadius: radius.md, padding: 4 }}>
+        {(["upcoming", "history"] as const).map((v) => {
+          const on = tab === v;
+          return (
+            <Pressable key={v} onPress={() => setTab(v)} style={{ flex: 1, backgroundColor: on ? colors.accent : "transparent", borderRadius: radius.sm, paddingVertical: 12, alignItems: "center" }}>
+              <Text style={{ fontFamily: fonts.semibold, fontSize: 15, color: colors.text }}>{v === "upcoming" ? "Current and Upcoming" : "History"}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Year dropdown */}
+      <View>
+        <Pressable onPress={() => setYearOpen((o) => !o)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#FBF4E6", borderRadius: radius.md, paddingVertical: 15, paddingHorizontal: 16 }}>
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: colors.text }}>{year}</Text>
+          <Ionicons name={yearOpen ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
+        </Pressable>
+        {yearOpen ? (
+          <View style={{ backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, marginTop: 6, overflow: "hidden" }}>
+            {years.map((y) => (
+              <Pressable key={y} onPress={() => { setYear(y); setYearOpen(false); }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12, paddingHorizontal: 16 }}>
+                <Text style={{ fontFamily: y === year ? fonts.bold : fonts.regular, fontSize: 14, color: colors.text }}>{y}</Text>
+                {y === year ? <Ionicons name="checkmark" size={16} color={colors.primary} /> : null}
+              </Pressable>
+            ))}
           </View>
-          {roomList.length === 0 && rooms.data ? <Empty text="No rooms available" /> : null}
-          {roomId ? (
-            <>
-              <Txt size={12} bold>Time slot</Txt>
-              <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-                {HOURS.map((h) => <Chip key={h} label={`${pad(h)}:00`} tone={taken.has(h) ? "danger" : "muted"} active={hour === h} onPress={taken.has(h) ? undefined : () => setHour(h)} />)}
-              </View>
-              <Field label="Reason" value={reason} onChangeText={setReason} />
-              <Button title="Book" icon="checkmark" onPress={book} loading={busy === "book"} disabled={hour == null} />
-            </>
+        ) : null}
+      </View>
+
+      <ErrorBox message={mine.error ?? err} />
+      {mine.loading && !mine.data ? <Loading /> : null}
+
+      {mine.data && rows.length === 0 ? (
+        <View style={{ paddingVertical: 24, alignItems: "center" }}>
+          <Txt size={18} muted>No Bookings found.</Txt>
+        </View>
+      ) : null}
+
+      {rows.map((b: any) => (
+        <View key={b.id} style={{ backgroundColor: "#fff", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Ionicons name="business-outline" size={18} color={colors.primary} />
+            <Txt bold size={14}>{b.room?.name ?? b.roomName ?? "Room"}</Txt>
+          </View>
+          <Txt size={12} muted>{b.date} · {b.startTime}–{b.endTime}{b.reason ? ` · ${b.reason}` : ""}</Txt>
+          {tab === "upcoming" ? (
+            <Pressable onPress={() => cancel(String(b.id))} disabled={busy === String(b.id)} style={{ alignSelf: "flex-start", borderWidth: 1, borderColor: colors.danger, borderRadius: radius.sm, paddingHorizontal: 14, paddingVertical: 6, marginTop: 4 }}>
+              <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: colors.danger }}>{busy === String(b.id) ? "Cancelling…" : "Cancel"}</Text>
+            </Pressable>
           ) : null}
-        </>
-      ) : (
-        <>
-          {listOf(mine.data, "bookings", "items").length === 0 ? <Empty text="No bookings" /> : null}
-          {listOf(mine.data, "bookings", "items").map((b: any) => (
-            <Card key={b.id}>
-              <Txt bold size={13}>{b.room?.name ?? b.roomName ?? "Room"}</Txt>
-              <Txt size={11} muted>{b.date} · {b.startTime}–{b.endTime}{b.reason ? ` · ${b.reason}` : ""}</Txt>
-              <Button title="Cancel" variant="danger" onPress={() => cancel(String(b.id))} loading={busy === String(b.id)} />
-            </Card>
-          ))}
-        </>
-      )}
+        </View>
+      ))}
     </Screen>
   );
 }

@@ -1,6 +1,7 @@
 import { type ColorValue, Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts } from "./theme";
 
 /** Bottom tab bar look from the design: active icon sits in a light green pill. */
@@ -11,6 +12,19 @@ export const tabScreenOptions = {
   tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 10 },
   tabBarStyle: { backgroundColor: "#fff", borderTopColor: colors.border, height: 64, paddingTop: 6, paddingBottom: 8 },
 } as const;
+
+/**
+ * Tab options that keep the footer above the Android/iOS system navigation bar.
+ * With edge-to-edge enabled the app draws under the nav bar, so a fixed-height tab bar
+ * gets hidden behind it — add the bottom safe-area inset to its height and padding.
+ */
+export function useTabScreenOptions() {
+  const insets = useSafeAreaInsets();
+  return {
+    ...tabScreenOptions,
+    tabBarStyle: { ...tabScreenOptions.tabBarStyle, height: 64 + insets.bottom, paddingBottom: 8 + insets.bottom },
+  };
+}
 
 export const tabIcon = (name: keyof typeof Ionicons.glyphMap) =>
   function TabIcon({ focused, color }: { focused: boolean; color: unknown }) {

@@ -17,6 +17,10 @@ export type Me = {
     position?: { title: string } | null;
     department?: { name: string } | null;
     manager?: { name: string } | null;
+    // Employer/organisation name — field name varies by backend, so it's read tolerantly.
+    company?: { name?: string } | string | null;
+    organization?: { name?: string } | string | null;
+    employer?: { name?: string } | string | null;
     leaveRequests?: LeaveRequest[];
     policyAssignments?: { id: string; acknowledgedAt: string | null; policy: { title: string; version: string } }[];
   };
@@ -25,7 +29,7 @@ export type Me = {
   canApply?: boolean;
 };
 
-export type Punch = { id?: string; at?: string; punchedAt?: string; action?: string; type?: string; status?: string; verdict?: string; place?: string };
+export type Punch = { id?: string; at?: string; punchedAt?: string; action?: string; type?: string; status?: string; verdict?: string; place?: string; address?: string; remarks?: string; remark?: string; note?: string };
 export type ClockState = { punches?: Punch[]; today?: { in?: string | null; out?: string | null }; shift?: { name?: string; start?: string; end?: string }; [k: string]: unknown };
 export type VerifyStart = {
   token?: string;

@@ -7,7 +7,7 @@ import { api } from "@/api/client";
 import type { ClockState } from "@/api/types";
 import { useMe, useSession } from "@/auth/session";
 import { useLoad } from "@/lib/useLoad";
-import { clockSummary } from "@/lib/clock";
+import { clockSummary, isClockedIn } from "@/lib/clock";
 import { Button, Card, ErrorBox, IconBubble, Txt } from "@/ui";
 import { colors, fonts, radius, tints } from "@/ui/theme";
 
@@ -60,7 +60,7 @@ export default function Home() {
   }, []);
   const { data, error, loading, reload } = useLoad(load);
   const sum = data ? clockSummary(data.clock) : null;
-  const clockedIn = !!sum?.in && !sum?.out;
+  const clockedIn = data ? isClockedIn(data.clock) : false;
   const pendingPolicies = (emp.policyAssignments ?? []).filter((p) => !p.acknowledgedAt);
   const today = new Date().toISOString().slice(0, 10);
   const nextHoliday = (me.holidays ?? []).find((h) => h.date >= today);
