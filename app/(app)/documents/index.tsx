@@ -1,90 +1,91 @@
-import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
-import { api, ApiError, filePart } from "@/api/client";
-import { downloadAndShare, pickFile, takePhoto, type Picked } from "@/lib/files";
+import { useCallback, useMemo, useState } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Stack } from "expo-router";
+import { api } from "@/api/client";
+import { downloadAndShare } from "@/lib/files";
 import { useLoad } from "@/lib/useLoad";
 import { cap, listOf } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
-import { Button, Chip, Empty, ErrorBox, Field, IconBubble, Loading, Screen, Segmented, Txt } from "@/ui";
-import { colors, radius, tints } from "@/ui/theme";
+import { ErrorBox, IconBubble, Loading, Screen, Txt } from "@/ui";
+import { colors, fonts, radius, tints } from "@/ui/theme";
 
-const CATS = [["IDENTITY", "Identity"], ["HIRING", "Hiring"], ["ONBOARDING", "Onboarding"]] as const;
-
-// J-01..J-03 documents. TODO(api): confirm keys (documents[], letters[]).
+// J-01..J-03 HR documents and personal messages (HR letters), with search.
 export default function Documents() {
-  const [tab, setTab] = useState<"docs" | "letters" | "upload">("docs");
+  const [tab, setTab] = useState<"docs" | "messages">("docs");
+  const [query, setQuery] = useState("");
   const load = useCallback(() => api<any>("/api/hr/me/documents"), []);
   const { data, error, loading, reload } = useLoad(load);
-  const docs = listOf(data, "documents", "docs", "rows");
-  const letters = listOf(data, "letters");
-  const [cat, setCat] = useState<string>("IDENTITY");
-  const [label, setLabel] = useState("");
-  const [exp, setExp] = useState("");
-  const [file, setFile] = useState<Picked>(null);
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  async function upload() {
-    if (!file) return;
-    setBusy(true); setErr(null);
-    try {
-      const form = new FormData();
-      form.append("category", cat); form.append("label", label);
-      if (exp) form.append("expiresAt", exp);
-      form.append("file", await filePart(file.uri, file.name, file.type), file.name);
-      await api("/api/hr/me/documents", { method: "POST", form });
-      setLabel(""); setExp(""); setFile(null); setTab("docs"); reload();
-    } catch (e) { setErr(e instanceof ApiError ? e.message : "Upload failed."); }
-    finally { setBusy(false); }
-  }
-  async function open(d: any, kind: "doc" | "letter") {
+  const docs = listOf(data, "documents", "docs", "rows");
+  const messages = listOf(data, "letters", "messages", "personalMessages");
+  const isDocs = tab === "docs";
+  const items = isDocs ? docs : messages;
+
+  const titleOf = (d: any) => d.label ?? (d.type ? `${cap(d.type)} letter` : d.reference ?? "Document");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((d: any) => `${titleOf(d)} ${d.category ?? ""} ${d.reference ?? ""}`.toLowerCase().includes(q));
+  }, [items, query]);
+
+  async function open(d: any) {
     setErr(null);
-    try { await downloadAndShare(kind === "doc" ? `/api/hr/me/documents/download/${d.documentId ?? d.id}` : `/api/hr/me/documents/download/${d.documentId}`, `${d.label ?? d.reference ?? "document"}.pdf`); }
+    try { await downloadAndShare(`/api/hr/me/documents/download/${d.documentId ?? d.id}`, `${titleOf(d)}.pdf`); }
     catch (e) { setErr(e instanceof Error ? e.message : "Could not open."); }
   }
 
-  const list = (items: any[], kind: "doc" | "letter", empty: string) => (
-    items.length === 0 ? <Empty text={empty} /> : (
-      <View style={{ backgroundColor: "#fff", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}>
-        {items.map((d, i) => (
-          <Pressable key={d.id ?? i} onPress={() => open(d, kind)} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
-            <IconBubble icon={kind === "doc" ? "document-text-outline" : "mail-outline"} tint={kind === "doc" ? tints.blue : tints.purple} size={36} />
-            <View style={{ flex: 1 }}>
-              <Txt bold size={12}>{d.label ?? (d.type ? `${cap(d.type)} letter` : "Document")}</Txt>
-              <Txt size={10} muted>{[kind === "doc" ? cap(d.category) : d.reference, kind === "doc" ? cap(d.verification) : cap(d.status), d.expiresAt ? `expires ${fmtDate(d.expiresAt)}` : d.sentAt ? fmtDate(d.sentAt) : null].filter(Boolean).join(" · ")}</Txt>
-            </View>
-            <Chip label="Open" tone="ok" />
-          </Pressable>
-        ))}
-      </View>
-    )
-  );
-
   return (
     <Screen onRefresh={reload} refreshing={loading}>
-      <Segmented value={tab} onChange={setTab} options={[["docs", "My documents"], ["letters", "Letters"], ["upload", "Upload"]] as const} />
+      <Stack.Screen options={{ title: isDocs ? "HR Documents" : "Personal Message" }} />
+
+      {/* search */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#E7EAF0", borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12 }}>
+        <Ionicons name="search" size={20} color={colors.muted} />
+        <TextInput
+          placeholder="Search"
+          placeholderTextColor={colors.muted}
+          value={query}
+          onChangeText={setQuery}
+          style={{ flex: 1, fontFamily: fonts.serif, fontStyle: "italic", fontSize: 16, color: colors.text, padding: 0 }}
+        />
+      </View>
+
+      {/* Documents / Personal Message toggle */}
+      <View style={{ flexDirection: "row", backgroundColor: "#FBF2DD", borderRadius: radius.md, padding: 4 }}>
+        {(["docs", "messages"] as const).map((v) => {
+          const on = tab === v;
+          return (
+            <Pressable key={v} onPress={() => setTab(v)} style={{ flex: 1, backgroundColor: on ? colors.accent : "transparent", borderRadius: radius.sm, paddingVertical: 13, alignItems: "center" }}>
+              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 16, color: colors.text }}>{v === "docs" ? "Documents" : "Personal Message"}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <ErrorBox message={error ?? err} />
       {loading && !data ? <Loading /> : null}
-      {tab === "docs" ? list(docs, "doc", "No documents uploaded") : null}
-      {tab === "letters" ? (
-        <>
-          {list(letters, "letter", "No letters yet")}
-          <Button title="Request a letter (coming soon)" variant="outline" disabled onPress={() => {}} />
-        </>
+
+      {data && filtered.length === 0 ? (
+        <View style={{ paddingVertical: 120, alignItems: "center" }}>
+          <Text style={{ fontFamily: fonts.regular, fontSize: 18, color: "#5C7691" }}>You have no documents available</Text>
+        </View>
       ) : null}
-      {tab === "upload" ? (
-        <>
-          <Txt size={12} bold>Category</Txt>
-          <View style={{ flexDirection: "row", gap: 8 }}>{CATS.map(([v, l]) => <Chip key={v} label={l} active={cat === v} onPress={() => setCat(v)} />)}</View>
-          <Field label="Label *" value={label} onChangeText={setLabel} maxLength={120} />
-          <Field label="Expires on (YYYY-MM-DD, optional)" icon="calendar-outline" value={exp} onChangeText={setExp} />
-          {file ? <Txt size={11}>{file.name}</Txt> : null}
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1 }}><Button title="Camera" icon="camera-outline" variant="outline" onPress={async () => { const p = await takePhoto(); if (p) setFile(p); }} /></View>
-            <View style={{ flex: 1 }}><Button title="Choose file" icon="attach-outline" variant="outline" onPress={async () => { const p = await pickFile(); if (p) setFile(p); }} /></View>
-          </View>
-          <Button title="Upload" icon="cloud-upload-outline" onPress={upload} loading={busy} disabled={!file || !label.trim()} />
-        </>
+
+      {filtered.length ? (
+        <View style={{ backgroundColor: "#fff", borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}>
+          {filtered.map((d: any, i: number) => (
+            <Pressable key={d.id ?? i} onPress={() => open(d)} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+              <IconBubble icon={isDocs ? "document-text-outline" : "mail-outline"} tint={isDocs ? tints.blue : tints.purple} size={36} />
+              <View style={{ flex: 1 }}>
+                <Txt bold size={13}>{titleOf(d)}</Txt>
+                <Txt size={10} muted>{[isDocs ? cap(d.category) : d.reference, isDocs ? cap(d.verification) : cap(d.status), d.expiresAt ? `expires ${fmtDate(d.expiresAt)}` : d.sentAt ? fmtDate(d.sentAt) : null].filter(Boolean).join(" · ")}</Txt>
+              </View>
+              <Ionicons name="download-outline" size={20} color={colors.primary} />
+            </Pressable>
+          ))}
+        </View>
       ) : null}
     </Screen>
   );

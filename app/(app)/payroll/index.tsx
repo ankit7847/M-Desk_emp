@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import type { Payslip } from "@/api/types";
 import { useMe } from "@/auth/session";
 import { useLoad } from "@/lib/useLoad";
-import { Empty, ErrorBox, Screen, Txt } from "@/ui";
+import { ErrorBox, Screen, Txt } from "@/ui";
 import { colors, fonts, radius } from "@/ui/theme";
 
 const BLUE = "#3E6FD1";
@@ -20,6 +20,35 @@ const ddmmyyyy = (iso?: string) => {
   if (Number.isNaN(d.getTime())) return String(iso);
   return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
+
+const isoDate = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+// A placeholder payslip card for a completed month `offset` months before today,
+// used when the API returns no payslips yet so the section still shows recent months.
+export function monthCard(offset: number): Payslip {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+  const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  return { id: `${d.getFullYear()}-${p2(d.getMonth() + 1)}`, periodStart: isoDate(d), periodEnd: isoDate(end), month: `${MON[d.getMonth()]} ${d.getFullYear()}`, status: "END" };
+}
+
+// A clickable payslip month card that opens the Payslip Summary detail.
+export function PayslipCard({ p }: { p: Payslip }) {
+  const router = useRouter();
+  const s = slipParts(p);
+  return (
+    <Pressable onPress={() => router.push(`/payslip/${p.id}` as any)} android_ripple={{ color: "#E3E8F2" }} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: pressed ? "#F3F6FC" : "#fff", borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 12, opacity: pressed ? 0.9 : 1 })}>
+      <View style={{ width: 88, paddingVertical: 14, borderRadius: radius.md, backgroundColor: "#EAF1FB", alignItems: "center" }}>
+        <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 20, color: BLUE }}>{s.abbr}</Text>
+        <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 13, color: "#9BB2D8" }}>{s.year}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 20, color: colors.text }}>{s.title}</Text>
+        <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 14, color: colors.muted }}>{String((p as any).runType ?? p.status ?? "END").toUpperCase()}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={22} color={colors.muted} />
+    </Pressable>
+  );
+}
 
 // Month / year / title for a payslip, from its period dates or month string.
 function slipParts(p: Payslip) {
@@ -35,12 +64,13 @@ function slipParts(p: Payslip) {
 
 // F-01 salary: CTC summary + recent payslips. (API has no CTC fields: GAP-08 — derived from gross.)
 export default function Salary() {
-  const router = useRouter();
   const me = useMe();
   const emp: any = me.employee ?? {};
   const load = useCallback(() => api<Payslip[] | { payslips: Payslip[] }>("/api/hr/me/payslips").then((r) => (Array.isArray(r) ? r : r.payslips ?? [])), []);
   const { data, error, loading, reload } = useLoad(load);
   const latest = data?.[0];
+  // Show real payslips; if the API has none yet, fall back to the two most recent months.
+  const cards = data && data.length === 0 ? [monthCard(1), monthCard(2)] : data ?? [];
 
   const monthly = num(emp.monthlyCtc ?? emp.ctcMonthly ?? emp.ctc ?? (latest as any)?.ctc ?? latest?.gross ?? 0);
   const annual = num(emp.annualCtc ?? emp.ctcAnnual ?? (monthly ? monthly * 12 : 0));
@@ -68,24 +98,7 @@ export default function Salary() {
 
       <Text style={{ fontFamily: fonts.bold, fontSize: 20, color: colors.text, marginTop: 4 }}>Recent Payslips</Text>
 
-      {data && data.length === 0 ? <Empty text="No payslip yet" /> : null}
-
-      {(data ?? []).map((p) => {
-        const s = slipParts(p);
-        return (
-          <Pressable key={p.id} onPress={() => router.push(`/payslip/${p.id}` as any)} style={{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: "#fff", borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 12 }}>
-            <View style={{ width: 88, paddingVertical: 14, borderRadius: radius.md, backgroundColor: "#EAF1FB", alignItems: "center" }}>
-              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 20, color: BLUE }}>{s.abbr}</Text>
-              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 13, color: "#9BB2D8" }}>{s.year}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 20, color: colors.text }}>{s.title}</Text>
-              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 14, color: colors.muted }}>{String((p as any).runType ?? p.status ?? "END").toUpperCase()}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={22} color={colors.muted} />
-          </Pressable>
-        );
-      })}
+      {cards.map((p) => <PayslipCard key={p.id} p={p} />)}
     </Screen>
   );
 }
