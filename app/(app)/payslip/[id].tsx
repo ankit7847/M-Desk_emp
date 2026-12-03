@@ -14,7 +14,7 @@ import { ErrorBox, Loading, Screen, Txt } from "@/ui";
 import { colors, fonts, radius } from "@/ui/theme";
 
 const GREEN = colors.primary;
-const GOLD = "#E9B824";
+const TRACK = colors.primaryLight; // donut remainder (was gold)
 const BLUE = "#2F55C4";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -40,7 +40,7 @@ function Donut({ gross, net, deductions }: { gross: number; net: number; deducti
     <View style={{ width: size, height: size, alignSelf: "center", alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
         <G rotation={-90} origin={`${size / 2}, ${size / 2}`}>
-          <Circle cx={size / 2} cy={size / 2} r={r} stroke={GOLD} strokeWidth={stroke} fill="none" />
+          <Circle cx={size / 2} cy={size / 2} r={r} stroke={TRACK} strokeWidth={stroke} fill="none" />
           <Circle cx={size / 2} cy={size / 2} r={r} stroke={GREEN} strokeWidth={stroke} fill="none" strokeDasharray={`${c * netFrac} ${c}`} />
         </G>
       </Svg>
@@ -159,7 +159,7 @@ export default function PayslipDetail() {
               const on = tab === t;
               return (
                 <Pressable key={t} onPress={() => setTab(t)} style={{ flex: 1, backgroundColor: on ? colors.accent : "transparent", borderRadius: radius.sm, paddingVertical: 11, alignItems: "center" }}>
-                  <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.text }}>{t === "payslip" ? "Payslip" : "TDS"}</Text>
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: on ? "#fff" : colors.text }}>{t === "payslip" ? "Payslip" : "TDS"}</Text>
                 </Pressable>
               );
             })}
@@ -184,7 +184,7 @@ export default function PayslipDetail() {
                   </View>
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <View style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: GOLD }} />
+                  <View style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: TRACK, borderWidth: 1, borderColor: colors.border }} />
                   <View>
                     <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: "#2B2B3A" }}>{money(ded)}</Text>
                     <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 13, color: colors.muted }}>Deductions</Text>

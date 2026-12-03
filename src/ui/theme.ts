@@ -3,7 +3,7 @@ export const colors = {
   primary: "#0F4D34", // header / buttons
   primaryDark: "#0A3A28",
   primaryLight: "#E3F1E9",
-  accent: "#C9A227", // gold rule above headings
+  accent: "#0F4D34", // primary green accent (was gold)
   bg: "#FAF8F2", // cream page
   card: "#FFFFFF",
   text: "#14231C",

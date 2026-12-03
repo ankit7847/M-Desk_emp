@@ -21,7 +21,7 @@ function Stepper({ step }: { step: 1 | 2 }) {
         <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: active ? "#1B1B1B" : colors.accent, alignItems: "center", justifyContent: "center" }}>
           <Text style={{ fontFamily: fonts.bold, color: "#fff", fontSize: 12 }}>{n}</Text>
         </View>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, fontFamily: fonts.serif, fontStyle: "italic", fontSize: 14, color: colors.text }}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, fontFamily: fonts.serif, fontStyle: "italic", fontSize: 14, color: active ? "#fff" : colors.text }}>{label}</Text>
       </View>
     );
   };

@@ -10,7 +10,7 @@ import { Empty, ErrorBox, Screen, Txt } from "@/ui";
 import { colors, fonts, radius } from "@/ui/theme";
 
 const BLUE = "#3E6FD1";
-const GOLD = "#C9A227";
+const GOLD = "#0F4D34";
 const TRACK = "#E7EAE3";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

@@ -8,7 +8,7 @@ import type { ClockState } from "@/api/types";
 import { useMe, useSession } from "@/auth/session";
 import { useLoad } from "@/lib/useLoad";
 import { clockSummary, isClockedIn } from "@/lib/clock";
-import { Button, Card, ErrorBox, IconBubble, Txt } from "@/ui";
+import { Button, ErrorBox, IconBubble } from "@/ui";
 import { colors, fonts, radius, tints } from "@/ui/theme";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -19,30 +19,10 @@ const TILES: readonly (readonly [string, string, IconName, Tint])[] = [
   ["Attendance", "attendance", "checkmark-done-outline", tints.green], ["Leave", "leave", "calendar-outline", tints.blue], ["Claims", "claims", "receipt-outline", tints.purple],
   ["Payroll", "payroll", "wallet-outline", tints.green], ["Income Tax", "tax", "business-outline", tints.amber], ["HR Documents", "documents", "folder-open-outline", tints.green],
   ["Company Policies", "policies", "shield-checkmark-outline", tints.green], ["Edit Profile", "profile", "people-outline", tints.blue], ["Meeting Room Booking", "rooms", "desktop-outline", tints.purple],
-  ["Training Schedule", "training", "school-outline", tints.amber], ["Feedback", "feedback", "chatbox-outline", tints.red], ["My Tasks", "tasks", "list-outline", tints.green],
+  ["Training Schedule", "training", "school-outline", tints.amber], ["Feedback", "feedback", "chatbox-outline", tints.red], ["Time Sheet", "tasks", "time-outline", tints.green],
 ];
 
-const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const initials = (n?: string) => (n ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
-
-function TimeBox({ label, value, on }: { label: string; value: string; on?: boolean }) {
-  return (
-    <View style={{ flex: 1, backgroundColor: on ? colors.okBg : "#F3F4F0", borderRadius: radius.md, borderWidth: 1, borderColor: on ? "#CBE8D8" : colors.border, paddingVertical: 8, alignItems: "center" }}>
-      <Txt size={10} muted>{label}</Txt>
-      <Txt size={17} bold>{value}</Txt>
-    </View>
-  );
-}
-
-function PendingRow({ icon, tint, text, onPress }: { icon: IconName; tint: Tint; text: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 }}>
-      <IconBubble icon={icon} tint={tint} size={38} />
-      <View style={{ flex: 1 }}><Txt bold>{text}</Txt></View>
-      <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-    </Pressable>
-  );
-}
 
 export default function Home() {
   const router = useRouter();
@@ -61,9 +41,6 @@ export default function Home() {
   const { data, error, loading, reload } = useLoad(load);
   const sum = data ? clockSummary(data.clock) : null;
   const clockedIn = data ? isClockedIn(data.clock) : false;
-  const pendingPolicies = (emp.policyAssignments ?? []).filter((p) => !p.acknowledgedAt);
-  const today = new Date().toISOString().slice(0, 10);
-  const nextHoliday = (me.holidays ?? []).find((h) => h.date >= today);
   const unread = data?.unread ?? 0;
   const go = (r: string) => router.push(`/(app)/${r}` as any);
 
@@ -106,42 +83,6 @@ export default function Home() {
 
       <View style={{ padding: 16, gap: 14 }}>
         <ErrorBox message={error} />
-
-        <Card>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Txt bold>Today</Txt>
-            {clockedIn ? <View style={{ backgroundColor: colors.okBg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}><Txt size={11} bold color={colors.ok}>Present</Txt></View> : null}
-          </View>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <TimeBox label="In" value={sum?.in ?? "--:--"} on={!!sum?.in} />
-            <TimeBox label="Out" value={sum?.out ?? "--:--"} on={!!sum?.out} />
-            <TimeBox label="Worked" value={sum?.worked ?? "--"} />
-          </View>
-          <Button title={clockedIn ? "Clock out" : "Clock in"} icon={clockedIn ? "log-out-outline" : "log-in-outline"} variant={clockedIn ? "danger" : "primary"} onPress={() => go("attendance")} />
-        </Card>
-
-        {pendingPolicies.length > 0 ? (
-          <Card style={{ paddingVertical: 6 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 8 }}>
-              <Txt bold>Pending for you</Txt>
-              <Txt size={12} bold color={colors.primary}>{pendingPolicies.length}</Txt>
-            </View>
-            <PendingRow icon="shield-checkmark-outline" tint={tints.amber} text={`Acknowledge ${pendingPolicies.length} polic${pendingPolicies.length === 1 ? "y" : "ies"}`} onPress={() => go("policies")} />
-          </Card>
-        ) : null}
-
-        {nextHoliday ? (
-          <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 }}>
-            <View style={{ alignItems: "center", width: 36 }}>
-              <Txt size={18} bold>{Number(nextHoliday.date.slice(8, 10))}</Txt>
-              <Txt size={9} muted>{MONTHS[Number(nextHoliday.date.slice(5, 7)) - 1]}</Txt>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Txt bold size={13}>{nextHoliday.name}</Txt>
-              <Txt size={11} muted>Public holiday</Txt>
-            </View>
-          </Card>
-        ) : null}
 
         <Text style={{ textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.text, marginTop: 4 }}>What do you want to do today?</Text>
         <View style={{ gap: 10 }}>

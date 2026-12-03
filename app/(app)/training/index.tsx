@@ -3,7 +3,7 @@ import { Linking, View } from "react-native";
 import { api, ApiError } from "@/api/client";
 import { useLoad } from "@/lib/useLoad";
 import { listOf } from "@/lib/data";
-import { Button, Card, Chip, Empty, ErrorBox, Loading, Screen, Txt } from "@/ui";
+import { Button, Card, Chip, ErrorBox, Loading, Screen, Txt } from "@/ui";
 
 // Training (GET /api/hr/training/me). TODO(api): confirm keys (enrollments[].course, status, videoUrl).
 export default function Training() {
@@ -23,7 +23,11 @@ export default function Training() {
     <Screen onRefresh={reload} refreshing={loading}>
       <ErrorBox message={error ?? err} />
       {loading && !data ? <Loading /> : null}
-      {data && items.length === 0 ? <Empty text="No training assigned" /> : null}
+      {data && items.length === 0 ? (
+        <View style={{ paddingVertical: 150, alignItems: "center" }}>
+          <Txt size={18} muted>No training found.</Txt>
+        </View>
+      ) : null}
       {items.map((e: any) => {
         const c = e.course ?? e;
         const done = e.status === "COMPLETED";

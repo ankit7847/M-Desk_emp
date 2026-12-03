@@ -44,7 +44,7 @@ export default function MyBooking() {
           const on = tab === v;
           return (
             <Pressable key={v} onPress={() => setTab(v)} style={{ flex: 1, backgroundColor: on ? colors.accent : "transparent", borderRadius: radius.sm, paddingVertical: 12, alignItems: "center" }}>
-              <Text style={{ fontFamily: fonts.semibold, fontSize: 15, color: colors.text }}>{v === "upcoming" ? "Current and Upcoming" : "History"}</Text>
+              <Text style={{ fontFamily: fonts.semibold, fontSize: 15, color: on ? "#fff" : colors.text }}>{v === "upcoming" ? "Current and Upcoming" : "History"}</Text>
             </Pressable>
           );
         })}

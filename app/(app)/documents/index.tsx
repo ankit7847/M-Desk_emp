@@ -58,7 +58,7 @@ export default function Documents() {
           const on = tab === v;
           return (
             <Pressable key={v} onPress={() => setTab(v)} style={{ flex: 1, backgroundColor: on ? colors.accent : "transparent", borderRadius: radius.sm, paddingVertical: 13, alignItems: "center" }}>
-              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 16, color: colors.text }}>{v === "docs" ? "Documents" : "Personal Message"}</Text>
+              <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 16, color: on ? "#fff" : colors.text }}>{v === "docs" ? "Documents" : "Personal Message"}</Text>
             </Pressable>
           );
         })}

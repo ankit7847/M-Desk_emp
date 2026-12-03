@@ -18,7 +18,7 @@ const statusColor = (s?: string) => {
   const u = (s || "").toUpperCase();
   if (/APPROV/.test(u)) return colors.ok;
   if (/REJECT|CANCEL|DECLIN/.test(u)) return colors.danger;
-  return "#C9A227"; // pending / other
+  return "#0F4D34"; // pending / other
 };
 
 const initials = (n?: string) => (n ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";

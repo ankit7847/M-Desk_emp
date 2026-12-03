@@ -22,7 +22,7 @@ function Stepper({ step }: { step: 1 | 2 }) {
   const seg = (active: boolean, badge: React.ReactNode, label: string) => (
     <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 12, backgroundColor: active ? colors.accent : "transparent" }}>
       {badge}
-      <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 16, color: active ? "#1B1B1B" : colors.muted }}>{label}</Text>
+      <Text style={{ fontFamily: fonts.serif, fontStyle: "italic", fontSize: 16, color: active ? "#fff" : colors.muted }}>{label}</Text>
     </View>
   );
   const dot = (filled: boolean, content: React.ReactNode) => (
