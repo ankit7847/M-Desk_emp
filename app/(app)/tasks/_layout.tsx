@@ -16,15 +16,15 @@ function FooterItem({ active, label, icon, to }: { active: boolean; label: strin
   );
 }
 
-// Persistent My Timesheet / Submit Timesheet footer on every timesheet screen.
+// Persistent Create Task / Task Summary footer on every timesheet screen.
 function TimesheetFooter() {
   const insets = useSafeAreaInsets();
   const path = usePathname();
-  const active = path.endsWith("/submit") ? "submit" : "mine";
+  const active = path.endsWith("/summary") ? "summary" : "create";
   return (
     <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#fff", borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, paddingBottom: 10 + insets.bottom }}>
-      <FooterItem active={active === "mine"} label="My Tickets" icon="grid-outline" to="/(app)/tasks" />
-      <FooterItem active={active === "submit"} label="Submit Ticket" icon="create-outline" to="/(app)/tasks/submit" />
+      <FooterItem active={active === "create"} label="Create Task" icon="add-circle-outline" to="/(app)/tasks" />
+      <FooterItem active={active === "summary"} label="Task Summary" icon="grid-outline" to="/(app)/tasks/summary" />
     </View>
   );
 }
@@ -34,8 +34,8 @@ export default function TimesheetStack() {
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
         <Stack screenOptions={stackOptions}>
-          <Stack.Screen name="index" options={{ title: "My Feedback Tickets" }} />
-          <Stack.Screen name="submit" options={{ title: "Submit Feedback Ticket" }} />
+          <Stack.Screen name="index" options={{ title: "Create Task" }} />
+          <Stack.Screen name="summary" options={{ title: "Task Summary" }} />
         </Stack>
       </View>
       <TimesheetFooter />
